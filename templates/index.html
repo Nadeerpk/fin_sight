@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinSight - Expense Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Navigation -->
+        <nav class="navbar">
+            <div class="nav-brand">
+                <h1>💰 FinSight</h1>
+            </div>
+            <div class="nav-links">
+                <a href="#" onclick="showSection('dashboard')" class="nav-link active">Dashboard</a>
+                <a href="#" onclick="showSection('expenses')" class="nav-link">Expenses</a>
+                <a href="#" onclick="showSection('add-expense')" class="nav-link">Add Expense</a>
+                <a href="#" onclick="showSection('budgets')" class="nav-link">Budgets</a>
+                <a href="#" onclick="showSection('analytics')" class="nav-link">Analytics</a>
+                <a href="#" onclick="showSection('receipts')" class="nav-link">Receipts</a>
+                <div class="user-menu">
+                    <span id="user-email">Loading...</span>
+                    <button onclick="logout()" class="btn btn-secondary btn-sm">Logout</button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Auth Section (shown when not logged in) -->
+        <div id="auth-section" class="section">
+            <div class="auth-container">
+                <div class="auth-tabs">
+                    <button class="tab-btn active" onclick="showAuthTab('login')">Login</button>
+                    <button class="tab-btn" onclick="showAuthTab('register')">Register</button>
+                </div>
+                
+                <div id="login-form" class="auth-form">
+                    <h2>Login</h2>
+                    <form onsubmit="handleLogin(event)">
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" id="login-email" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Password</label>
+                            <input type="password" id="login-password" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Login</button>
+                    </form>
+                    <div id="auth-error" class="error-message"></div>
+                </div>
+                
+                <div id="register-form" class="auth-form" style="display: none;">
+                    <h2>Register</h2>
+                    <form onsubmit="handleRegister(event)">
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" id="register-email" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Password</label>
+                            <input type="password" id="register-password" required minlength="6">
+                        </div>
+                        <button type="submit" class="btn btn-primary">Register</button>
+                    </form>
+                    <div id="register-error" class="error-message"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main App (shown when logged in) -->
+        <div id="app-section" class="section" style="display: none;">
+            <!-- Dashboard Section -->
+            <div id="dashboard" class="content-section">
+                <h2>Dashboard</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3>Total Spending</h3>
+                        <p class="stat-value" id="total-spending">$0.00</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>This Month</h3>
+                        <p class="stat-value" id="this-month">$0.00</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Total Expenses</h3>
+                        <p class="stat-value" id="expense-count">0</p>
+                    </div>
+                </div>
+                
+                <!-- Insights -->
+                <div class="insights-container">
+                    <h3>Insights</h3>
+                    <div id="insights-list"></div>
+                </div>
+                
+                <div class="chart-container">
+                    <h3>Spending by Category</h3>
+                    <div id="category-chart"></div>
+                </div>
+                
+                <!-- Monthly Trend Chart -->
+                <div class="chart-container">
+                    <h3>Monthly Spending Trend</h3>
+                    <canvas id="trend-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Expenses List Section -->
+            <div id="expenses" class="content-section" style="display: none;">
+                <h2>Expenses</h2>
+                <div class="filters">
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select id="filter-category">
+                            <option value="">All Categories</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Start Date</label>
+                        <input type="date" id="filter-start-date">
+                    </div>
+                    <div class="form-group">
+                        <label>End Date</label>
+                        <input type="date" id="filter-end-date">
+                    </div>
+                    <button onclick="loadExpenses()" class="btn btn-primary">Filter</button>
+                    <button onclick="clearFilters()" class="btn btn-secondary">Clear</button>
+                </div>
+                <div id="expenses-list" class="expenses-list"></div>
+            </div>
+
+            <!-- Add Expense Section -->
+            <div id="add-expense" class="content-section" style="display: none;">
+                <h2>Add Expense</h2>
+                <form id="expense-form" onsubmit="handleAddExpense(event)">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Amount *</label>
+                            <input type="number" step="0.01" id="expense-amount" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Category *</label>
+                            <select id="expense-category" required></select>
+                            <div id="category-suggestion" class="category-suggestion" style="display: none;">
+                                <span id="suggestion-text"></span>
+                                <button type="button" onclick="useSuggestedCategory()" class="btn btn-sm btn-secondary">Use</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Date *</label>
+                            <input type="date" id="expense-date" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Merchant</label>
+                            <input type="text" id="expense-merchant" onblur="predictCategory()">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea id="expense-description" rows="3" onblur="predictCategory()"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Add Expense</button>
+                </form>
+            </div>
+
+            <!-- Budgets Section -->
+            <div id="budgets" class="content-section" style="display: none;">
+                <h2>Monthly Budgets</h2>
+                <div class="budget-controls">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Month</label>
+                            <select id="budget-month">
+                                <option value="1">January</option>
+                                <option value="2">February</option>
+                                <option value="3">March</option>
+                                <option value="4">April</option>
+                                <option value="5">May</option>
+                                <option value="6">June</option>
+                                <option value="7">July</option>
+                                <option value="8">August</option>
+                                <option value="9">September</option>
+                                <option value="10">October</option>
+                                <option value="11">November</option>
+                                <option value="12">December</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Year</label>
+                            <input type="number" id="budget-year" min="2020" max="2100">
+                        </div>
+                        <button onclick="loadBudgets()" class="btn btn-primary">Load</button>
+                    </div>
+                </div>
+                <div id="budgets-list"></div>
+                <div class="add-budget-form">
+                    <h3>Add/Update Budget</h3>
+                    <form onsubmit="handleAddBudget(event)">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Category</label>
+                                <select id="budget-category" required></select>
+                            </div>
+                            <div class="form-group">
+                                <label>Amount</label>
+                                <input type="number" step="0.01" id="budget-amount" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Save Budget</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Analytics Section -->
+            <div id="analytics" class="content-section" style="display: none;">
+                <h2>Analytics & Trends</h2>
+                <div class="analytics-tabs">
+                    <button class="tab-btn active" onclick="showAnalyticsTab('trends')">Trends</button>
+                    <button class="tab-btn" onclick="showAnalyticsTab('breakdown')">Breakdown</button>
+                    <button class="tab-btn" onclick="showAnalyticsTab('recurring')">Recurring</button>
+                </div>
+                
+                <div id="trends-tab" class="analytics-tab-content">
+                    <h3>Spending Trends</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Period</label>
+                            <select id="trend-period" onchange="loadTrends()">
+                                <option value="monthly">Monthly</option>
+                                <option value="weekly">Weekly</option>
+                                <option value="yearly">Yearly</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Months Back</label>
+                            <input type="number" id="trend-months" value="6" min="1" max="24" onchange="loadTrends()">
+                        </div>
+                    </div>
+                    <canvas id="trends-chart"></canvas>
+                </div>
+                
+                <div id="breakdown-tab" class="analytics-tab-content" style="display: none;">
+                    <h3>Category Breakdown</h3>
+                    <canvas id="breakdown-chart"></canvas>
+                </div>
+                
+                <div id="recurring-tab" class="analytics-tab-content" style="display: none;">
+                    <h3>Recurring Expenses</h3>
+                    <div id="recurring-list"></div>
+                </div>
+            </div>
+
+            <!-- Receipts Section -->
+            <div id="receipts" class="content-section" style="display: none;">
+                <h2>Receipt Scanner</h2>
+                <div class="receipt-upload">
+                    <div class="upload-area" id="upload-area">
+                        <input type="file" id="receipt-file" accept="image/*" onchange="handleReceiptUpload(event)" style="display: none;">
+                        <label for="receipt-file" class="upload-label">
+                            <span>📷 Click to upload receipt</span>
+                            <span class="upload-hint">JPEG, PNG, or GIF</span>
+                        </label>
+                    </div>
+                    <div id="receipt-preview" style="display: none;">
+                        <img id="preview-image" src="" alt="Receipt preview">
+                        <div id="ocr-results"></div>
+                        <button onclick="useOcrData()" class="btn btn-primary">Use This Data</button>
+                        <button onclick="clearReceipt()" class="btn btn-secondary">Clear</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
+

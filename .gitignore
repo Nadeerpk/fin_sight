@@ -1,0 +1,5 @@
+venv/
+ml_models/
+instance/
+__pycache__
+uploads/
